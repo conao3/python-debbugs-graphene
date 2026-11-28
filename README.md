@@ -1,5 +1,5 @@
-<p align="center"><img src="docs/assets/banner.png" alt="debbugs-graphene: Query Debian bug reports through a GraphQL API built with Python and Graphene" width="880"></p>
-<p align="center"><strong>Query Debian bug reports through a GraphQL API built with Python and Graphene</strong></p>
+<p align="center"><img src="docs/assets/banner.png" alt="debbugs-graphene: An early GraphQL API prototype for Debbugs bug reports, built with Graphene" width="880"></p>
+<p align="center"><strong>An early GraphQL API prototype for Debbugs bug reports, built with Graphene</strong></p>
 <p align="center"><a href="https://github.com/conao3/python-debbugs-graphene/actions/workflows/ci.yml"><img src="https://github.com/conao3/python-debbugs-graphene/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://github.com/conao3/python-debbugs-graphene/stargazers"><img src="https://img.shields.io/github/stars/conao3/python-debbugs-graphene?style=flat" alt="GitHub stars"></a></p>
 <p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
 <h1>debbugs-graphene</h1>
