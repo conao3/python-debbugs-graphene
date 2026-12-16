@@ -1,8 +1,6 @@
 import xml.etree.ElementTree as ET
 
 import jinja2
-import requests
-
 
 jinja_env = jinja2.Environment(autoescape=True)
 

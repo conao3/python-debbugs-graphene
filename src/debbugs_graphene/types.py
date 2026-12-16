@@ -1,6 +1,7 @@
-from datetime import datetime
 import enum
-from typing import Any, Optional
+from datetime import datetime
+from typing import Optional
+
 import pydantic
 
 

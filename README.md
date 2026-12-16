@@ -19,7 +19,7 @@ debbugs-graphene provides a modern GraphQL API layer on top of the Debbugs SOAP 
 
 ## Requirements
 
-- Python 3.11 or higher
+- Python 3.15 (see `pyproject.toml` for the supported range)
 - Poetry for dependency management
 
 ## Installation
@@ -34,28 +34,73 @@ poetry install
 
 ### Command Line
 
+Without arguments, the command still prints the original smoke-test greeting.
+Use `--query` to execute a GraphQL document and print its JSON response:
+
 ```bash
-poetry run debbugs-graphene
+poetry run debbugs-graphene --query '{ bugLog { msgNum } }'
 ```
+
+To look up bug numbers, supply a Debbugs SOAP endpoint. This example makes a
+request to the configured tracker:
+
+```bash
+poetry run debbugs-graphene \
+  --endpoint https://debbugs.gnu.org/cgi/soap.cgi \
+  --query 'query ($id: Int!) { bug(bugNum: $id) { bugNum subject tags } }' \
+  --variables '{"id": 952}'
+```
+
+The command exits with status 1 for GraphQL errors and 2 for invalid command
+line arguments. The JSON response can contain both data and errors.
 
 ### As a Library
 
 ```python
+from debbugs_graphene.client import DebbugsClient
 from debbugs_graphene.graphene.schema import schema
 
-# Execute a GraphQL query
-result = schema.execute('''
-    query {
-        bug {
+client = DebbugsClient("https://debbugs.gnu.org/cgi/soap.cgi", timeout=10)
+result = schema.execute(
+    """
+    query BugAndLog($id: Int!) {
+        bug(bugNum: $id) {
             bugNum
             subject
             package
             severity
             tags
         }
+        bugLogs(bugNum: $id) {
+            msgNum
+            header
+            body
+            attachments
+        }
     }
-''')
+    """,
+    variable_values={"id": 952},
+    context_value={"client": client},
+)
+print(result.formatted)
 ```
+
+- `bug(bugNum: …)` returns the bug status or `null` if the tracker returns no
+  matching record. Without a number, `bug` returns `null` without a request.
+  Tracker-specific pending states outside the original enum are returned as
+  `null` without dropping the rest of the bug record.
+- `bugLogs(bugNum: …)` returns all log entries in server order, or an empty list
+  when the tracker returns no entries.
+- `bugLog(bugNum: …)` returns the first entry or `null` for an empty log.
+  Without a number, it returns the original sample entry without a request.
+- A lookup requires a configured client. Transport, SOAP, and decoding failures
+  are reported as GraphQL errors instead of being treated as empty results.
+
+To bypass GraphQL, call `client.get_status([952])` for a dictionary keyed by bug
+number, or `client.get_bug_log(952)` for a list of log entries. These methods
+raise `DebbugsError` on transport or protocol failures. Bug numbers must be
+positive 32-bit integers. The client accepts an optional caller-owned
+`requests.Session`, for example to pass in a fake transport in tests.
 
 ## Data Models
 
@@ -72,7 +117,7 @@ The library provides comprehensive data models for bug tracking:
 **BugLog** - Bug log entries containing:
 - Message number
 - Header and body content
-- Attachments
+- Attachment names when supplied as text or string-array entries
 
 ## Project Structure
 
@@ -97,4 +142,11 @@ See LICENSE file for details.
 
 ## Contributing
 
+Run the tests after installing the dependencies:
+
+```bash
+poetry run python -W error -m unittest discover -s tests -v
+```
+
+The suite uses synthetic SOAP responses and does not contact a live tracker.
 Contributions are welcome. Please open an issue or submit a pull request on GitHub.

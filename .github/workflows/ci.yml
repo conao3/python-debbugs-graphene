@@ -21,7 +21,10 @@ jobs:
       - name: Install dependencies
         run: poetry install --no-interaction
 
-      - name: Smoke test
+      - name: Run offline tests
+        run: poetry run python -W error -m unittest discover -s tests -v
+
+      - name: Smoke test installed command
         run: |
-          poetry run python -c "from debbugs_graphene.graphene.schema import schema; assert schema is not None"
           poetry run debbugs-graphene
+          poetry run debbugs-graphene --query '{ bugLog { msgNum } }'

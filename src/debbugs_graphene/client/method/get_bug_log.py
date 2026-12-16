@@ -1,11 +1,10 @@
-from typing import Any
-import xml.etree.ElementTree as ET
+"""Build get_bug_log requests and decode log messages."""
 
 import jinja2
-import requests
+from pydantic import ValidationError
 
-from ... import types
-
+from ...types import BugLog
+from ..soap import DebbugsError, is_nil, local_name, response_payload
 
 jinja_env = jinja2.Environment(autoescape=True)
 
@@ -20,56 +19,51 @@ xml = """\
 >
 <soap:Body>
 <ns1:get_bug_log>
-<ns1:bugnumber xsi:type="xsd:int">952</ns1:bugnumber>
+<ns1:bugnumber xsi:type="xsd:int">{{ bug_number }}</ns1:bugnumber>
 </ns1:get_bug_log>
 </soap:Body>
 </soap:Envelope>
 """
 
-if __name__ == '__main__':
-    # template = jinja_env.from_string(xml)
-    # request_body = template.render({
-    #     'queries': ['package', 'emacs', 'severity', 'normal', 'severity', 'important', 'severity', 'serious']
-    # })
-    # print(request_body)
+template = jinja_env.from_string(xml)
 
-    # res = requests.post(
-    #     'https://debbugs.gnu.org/cgi/soap.cgi',
-    #     data=request_body,
-    #     headers={
-    #         'Content-Type': 'text/xml; charset=utf-8',
-    #         'SOAPAction': 'SOAPAction: Debbugs/SOAP',
-    #     },
-    # )
-    # print(res.text)
 
-    with open('tmp.conao3/get_bug_log__res.xml', mode='r') as f:
-        res_text = f.read()
+def parse_response(document: bytes | str) -> list[BugLog]:
+    payload = response_payload(document, "get_bug_log")
+    result = []
+    for item in payload:
+        if is_nil(item):
+            continue
+        fields = {}
+        for element in item:
+            name = local_name(element)
+            if name not in BugLog.model_fields:
+                continue
+            if is_nil(element):
+                fields[name] = None
+            elif name == "attachments":
+                if len(element):
+                    fields[name] = [
+                        child.text
+                        for child in element
+                        if child.text and not is_nil(child)
+                    ]
+                else:
+                    fields[name] = (
+                        [element.text] if (element.text or "").strip() else []
+                    )
+            else:
+                fields[name] = (
+                    element.text if name == "msg_num" else (element.text or "")
+                )
 
-    root = ET.fromstring(res_text)
-    ns = {
-        'soap': "http://schemas.xmlsoap.org/soap/envelope/",
-        'soapenc': "http://schemas.xmlsoap.org/soap/encoding/",
-        'xsd': "http://www.w3.org/2001/XMLSchema",
-        'xsi': "http://www.w3.org/2001/XMLSchema-instance",
-        'urn': "urn:Debbugs/SOAP",
-    }
-    items_array_tree = root.find('./soap:Body/urn:get_bug_logResponse/soapenc:Array', ns)
-    assert items_array_tree is not None
-
-    known_fields = {
-        '{urn:Debbugs/SOAP}msg_num': ('msg_num', None),
-        '{urn:Debbugs/SOAP}header': ('header', None),
-        '{urn:Debbugs/SOAP}body': ('body', None),
-        '{urn:Debbugs/SOAP}attachments': ('attachments', None),
-    }
-
-    items_tree = list(items_array_tree)
-    for item_tree in items_tree:
-        item_ = {}
-        for elm in item_tree:
-            if elm.tag in known_fields:
-                mapping_key, fn = known_fields[elm.tag]
-                item_[mapping_key] = fn(elm) if fn else elm.text
-
-        print(types.BugLog.parse_obj(item_))
+        if not fields:
+            raise DebbugsError("Invalid message in get_bug_log response")
+        fields.setdefault("msg_num", None)
+        try:
+            result.append(BugLog.model_validate(fields))
+        except ValidationError as exc:
+            raise DebbugsError(
+                "Invalid message fields in get_bug_log response"
+            ) from exc
+    return result
