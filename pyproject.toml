@@ -2,6 +2,7 @@
 name = "debbugs-graphene"
 version = "0.1.0"
 description = ""
+license = "Apache-2.0"
 authors = ["yamashita-optarc <yamashita@optarc.net>"]
 
 [tool.poetry.dependencies]
